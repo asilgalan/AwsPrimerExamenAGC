@@ -23,35 +23,42 @@ builder.Services.AddDefaultAWSOptions(new Amazon.Extensions.NETCore.Setup.AWSOpt
 var secretName = builder.Configuration["AWS:SecretsManager:SecretName"];
 if (!string.IsNullOrWhiteSpace(secretName))
 {
-    using var secretsClient = new AmazonSecretsManagerClient(RegionEndpoint.USEast2);
-    var secretResponse = await secretsClient.GetSecretValueAsync(new GetSecretValueRequest
+    try
     {
-        SecretId = secretName
-    });
+        using var secretsClient = new AmazonSecretsManagerClient(RegionEndpoint.USEast2);
+        var secretResponse = await secretsClient.GetSecretValueAsync(new GetSecretValueRequest
+        {
+            SecretId = secretName
+        });
 
-    if (!string.IsNullOrWhiteSpace(secretResponse.SecretString))
+        if (!string.IsNullOrWhiteSpace(secretResponse.SecretString))
+        {
+            try
+            {
+                using var json = JsonDocument.Parse(secretResponse.SecretString);
+                if (json.RootElement.TryGetProperty("AWSMYSQL", out var directConn))
+                {
+                    builder.Configuration["ConnectionStrings:AWSMYSQL"] = directConn.GetString();
+                }
+                else if (json.RootElement.TryGetProperty("mysql", out var mysqlConn))
+                {
+                    builder.Configuration["ConnectionStrings:AWSMYSQL"] = mysqlConn.GetString();
+                }
+                else if (json.RootElement.TryGetProperty("ConnectionStrings", out var connSection)
+                         && connSection.TryGetProperty("AWSMYSQL", out var connValue))
+                {
+                    builder.Configuration["ConnectionStrings:AWSMYSQL"] = connValue.GetString();
+                }
+            }
+            catch (JsonException)
+            {
+                builder.Configuration["ConnectionStrings:AWSMYSQL"] = secretResponse.SecretString;
+            }
+        }
+    }
+    catch (Exception ex)
     {
-        try
-        {
-            using var json = JsonDocument.Parse(secretResponse.SecretString);
-            if (json.RootElement.TryGetProperty("AWSMYSQL", out var directConn))
-            {
-                builder.Configuration["ConnectionStrings:AWSMYSQL"] = directConn.GetString();
-            }
-            else if (json.RootElement.TryGetProperty("mysql", out var mysqlConn))
-            {
-                builder.Configuration["ConnectionStrings:AWSMYSQL"] = mysqlConn.GetString();
-            }
-            else if (json.RootElement.TryGetProperty("ConnectionStrings", out var connSection)
-                     && connSection.TryGetProperty("AWSMYSQL", out var connValue))
-            {
-                builder.Configuration["ConnectionStrings:AWSMYSQL"] = connValue.GetString();
-            }
-        }
-        catch (JsonException)
-        {
-            builder.Configuration["ConnectionStrings:AWSMYSQL"] = secretResponse.SecretString;
-        }
+        Console.WriteLine($"Secrets Manager unavailable: {ex.Message}");
     }
 }
 
