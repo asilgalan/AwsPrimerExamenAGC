@@ -1,9 +1,12 @@
 using Amazon.S3;
 using Amazon;
+using Amazon.SecretsManager;
+using Amazon.SecretsManager.Model;
 using AwsPrimerExamenAGC.Data;
 using AwsPrimerExamenAGC.Repositories;
 using AwsPrimerExamenAGC.Services;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,6 +19,41 @@ builder.Services.AddDefaultAWSOptions(new Amazon.Extensions.NETCore.Setup.AWSOpt
 {
     Region = RegionEndpoint.USEast2
 });
+
+var secretName = builder.Configuration["AWS:SecretsManager:SecretName"];
+if (!string.IsNullOrWhiteSpace(secretName))
+{
+    using var secretsClient = new AmazonSecretsManagerClient(RegionEndpoint.USEast2);
+    var secretResponse = await secretsClient.GetSecretValueAsync(new GetSecretValueRequest
+    {
+        SecretId = secretName
+    });
+
+    if (!string.IsNullOrWhiteSpace(secretResponse.SecretString))
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(secretResponse.SecretString);
+            if (json.RootElement.TryGetProperty("AWSMYSQL", out var directConn))
+            {
+                builder.Configuration["ConnectionStrings:AWSMYSQL"] = directConn.GetString();
+            }
+            else if (json.RootElement.TryGetProperty("mysql", out var mysqlConn))
+            {
+                builder.Configuration["ConnectionStrings:AWSMYSQL"] = mysqlConn.GetString();
+            }
+            else if (json.RootElement.TryGetProperty("ConnectionStrings", out var connSection)
+                     && connSection.TryGetProperty("AWSMYSQL", out var connValue))
+            {
+                builder.Configuration["ConnectionStrings:AWSMYSQL"] = connValue.GetString();
+            }
+        }
+        catch (JsonException)
+        {
+            builder.Configuration["ConnectionStrings:AWSMYSQL"] = secretResponse.SecretString;
+        }
+    }
+}
 
 builder.Services.AddAWSService<IAmazonS3>();
 builder.Services.AddTransient<ServiceStorageS3>();
