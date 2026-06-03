@@ -23,9 +23,18 @@ namespace AwsPrimerExamenAGC.Repositories
             return await context.zapatillas.ToListAsync();
         }
 
+        public async Task<int> GetNextIdProductoAsync()
+        {
+            var maxId = await context.zapatillas
+                .Select(z => (int?)z.IdProducto)
+                .MaxAsync();
+            return (maxId ?? 0) + 1;
+        }
+
         public async Task CreateZapatilla(Zapatilla zapatilla)
         {
 
+            zapatilla.IdProducto = await GetNextIdProductoAsync();
             await context.zapatillas.AddAsync(zapatilla);
             await context.SaveChangesAsync();
         }

@@ -54,6 +54,7 @@ namespace AwsPrimerExamenAGC.Controllers
             }
 
             zapatilla.Imagen = fileName;
+            zapatilla.IdProducto = await repository.GetNextIdProductoAsync();
 
             await repository.CreateZapatilla(zapatilla);
             return RedirectToAction(nameof(Index));
