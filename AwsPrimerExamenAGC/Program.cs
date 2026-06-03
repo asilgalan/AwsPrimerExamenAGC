@@ -65,8 +65,15 @@ if (!string.IsNullOrWhiteSpace(secretName))
 builder.Services.AddAWSService<IAmazonS3>();
 builder.Services.AddTransient<ServiceStorageS3>();
 
+var connectionString = builder.Configuration.GetConnectionString("AWSMYSQL")
+    ?? builder.Configuration["AWSMYSQL"];
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException("Missing MySQL connection string. Configure ConnectionStrings:AWSMYSQL or AWSMYSQL.");
+}
+
 builder.Services.AddDbContext<ZapatillasContext>(options =>
-    options.UseMySQL(builder.Configuration.GetConnectionString("AWSMYSQL")));
+    options.UseMySQL(connectionString));
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
