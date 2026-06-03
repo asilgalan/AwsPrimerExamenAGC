@@ -1,0 +1,41 @@
+@model IEnumerable<AwsPrimerExamenAGC.Models.Zapatilla>
+
+@{
+    ViewData["Title"] = "Zapatillas";
+    var bucketUrl = configuration.GetValue<string>("AWS:BucketUrl") ?? string.Empty;
+}
+
+<h1>Zapatillas</h1>
+
+<p>
+    <a asp-action="Create">Crear nueva</a>
+</p>
+
+<table class="table">
+    <thead>
+        <tr>
+            <th>Nombre</th>
+            <th>Descripcion</th>
+            <th>Imagen</th>
+        </tr>
+    </thead>
+    <tbody>
+    @foreach (var item in Model)
+    {
+        <tr>
+            <td>
+                @Html.DisplayFor(modelItem => item.Nombre)
+            </td>
+            <td>
+                @Html.DisplayFor(modelItem => item.Descripcion)
+            </td>
+            <td>
+                @if (!string.IsNullOrEmpty(item.Imagen))
+                {
+                    <img src="@($"{bucketUrl}{item.Imagen}")" alt="@item.Nombre" style="max-width: 120px;" />
+                }
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
